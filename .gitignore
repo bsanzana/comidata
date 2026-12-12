@@ -1,0 +1,38 @@
+# Secrets & environment
+.env
+.env.local
+.env.*.local
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / Next.js
+web/node_modules/
+web/.next/
+web/out/
+web/tsconfig.tsbuildinfo
+web/data/
+
+# Runtime data, browser profiles, dumps & backups
+data/
+data_dev/
+output/
+backups/
+.browser_profile/
+.browser_profile_dev/
+.browser_profile_jumbo/
+.browser_profile_jumbo_dev/
+*.sql
+*.sql.gz
+!db/schema.sql
+*.tar.gz
+
+# Tooling & OS
+.agents/
+skills-lock.json
+.codegraph/
+.DS_Store
+*.log

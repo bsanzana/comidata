@@ -1,0 +1,89 @@
+name: lider-dev
+
+services:
+  postgres_dev:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/Santiago}
+      PGTZ: ${TZ:-America/Santiago}
+      POSTGRES_USER: ${POSTGRES_USER:-bass}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-supermercados}
+      POSTGRES_DB: ${POSTGRES_DB:-supermercados}
+    ports:
+      - "${POSTGRES_DEV_PORT:-5435}:5432"
+    volumes:
+      - pg_data_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bass} -d ${POSTGRES_DB:-supermercados}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  worker_dev:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres_dev:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-America/Santiago}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bass}:${POSTGRES_PASSWORD:-supermercados}@postgres_dev:5432/${POSTGRES_DB:-supermercados}
+      IMAGE_DIR: /app/data/images
+      BROWSER_PROFILE_DIR: /app/.browser_profile
+      SCRAPER_MODE: ${SCRAPER_MODE:-auto}
+      HTTP_CACHE_TTL_S: ${HTTP_CACHE_TTL_S:-3600}
+      DETAIL_DELAY_MIN_S: ${DETAIL_DELAY_MIN_S:-8.0}
+      DETAIL_DELAY_MAX_S: ${DETAIL_DELAY_MAX_S:-12.0}
+      LISTING_DELAY_S: ${LISTING_DELAY_S:-4.0}
+      IMAGE_WORKERS: ${IMAGE_WORKERS:-4}
+      OCR_WORKERS: ${OCR_WORKERS:-1}
+      OMP_NUM_THREADS: ${OMP_NUM_THREADS:-1}
+      OPENBLAS_NUM_THREADS: ${OPENBLAS_NUM_THREADS:-1}
+      MKL_NUM_THREADS: ${MKL_NUM_THREADS:-1}
+      VECLIB_MAXIMUM_THREADS: ${VECLIB_MAXIMUM_THREADS:-1}
+      NUMEXPR_NUM_THREADS: ${NUMEXPR_NUM_THREADS:-1}
+      ORT_INTRA_OP_NUM_THREADS: ${ORT_INTRA_OP_NUM_THREADS:-2}
+      ORT_INTER_OP_NUM_THREADS: ${ORT_INTER_OP_NUM_THREADS:-1}
+      PRICE_REFRESH_HOURS: ${PRICE_REFRESH_HOURS:-24}
+      ENABLED_SCRAPERS: lider,jumbo
+      PAUSE_DISCOVERY: ${PAUSE_DISCOVERY:-jumbo}
+    cpus: "2.0"
+    volumes:
+      - ./data_dev:/app/data
+      - ./.browser_profile_dev:/app/.browser_profile
+      - ./.browser_profile_jumbo_dev:/app/.browser_profile_jumbo
+      - ./jumbo_parsers.py:/app/jumbo_parsers.py
+      - ./parsers.py:/app/parsers.py
+      - ./supermarkets.py:/app/supermarkets.py
+      - ./scraping_strategy.py:/app/scraping_strategy.py
+      - ./worker:/app/worker
+      - ./db:/app/db
+
+  web_dev:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    command: sh -c "if [ ! -x node_modules/.bin/next ]; then npm ci; fi && npm run dev"
+    restart: unless-stopped
+    depends_on:
+      postgres_dev:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      TZ: ${TZ:-America/Santiago}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bass}:${POSTGRES_PASSWORD:-supermercados}@postgres_dev:5432/${POSTGRES_DB:-supermercados}
+      PG_POOL_MAX: ${PG_POOL_MAX:-25}
+      IMAGE_DIR: /app/data/images
+    ports:
+      - "${WEB_DEV_PORT:-3001}:3000"
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+      - /app/.next
+      - ./data_dev/images:/app/data/images:ro
+
+volumes:
+  pg_data_dev:

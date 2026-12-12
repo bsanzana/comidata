@@ -1,0 +1,43 @@
+name: comidata-demo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      TZ: ${TZ:-America/Santiago}
+      PGTZ: ${TZ:-America/Santiago}
+      POSTGRES_USER: ${POSTGRES_USER:-bass}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-comidata_demo}
+      POSTGRES_DB: ${POSTGRES_DB:-supermercados}
+    volumes:
+      - pg_demo_data:/var/lib/postgresql/data
+      - ./snapshot_comidata.sql.gz:/docker-entrypoint-initdb.d/01-snapshot.sql.gz:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bass} -d ${POSTGRES_DB:-supermercados}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOSTNAME: "0.0.0.0"
+      NODE_OPTIONS: "--max-old-space-size=192"
+      TZ: ${TZ:-America/Santiago}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bass}:${POSTGRES_PASSWORD:-comidata_demo}@postgres:5432/${POSTGRES_DB:-supermercados}
+      PG_POOL_MAX: 5
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+
+volumes:
+  pg_demo_data:
